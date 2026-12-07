@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Portail Client ESN — parc informatique, contrats, formulaires et suivi des demandes.">
+  <title>Portail Client ESN</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+
+  <!-- ======================================================================
+       ÉCRAN DE CONNEXION
+       ====================================================================== -->
+  <div class="login-screen" id="login-screen">
+    <div class="login-visual">
+      <div class="login-brand">
+        <div class="brand-badge">ESN</div>
+        <div>
+          <div class="login-brand-title">Portail Client ESN</div>
+          <div class="login-brand-sub">Parc · Contrats · Formulaires · Support</div>
+        </div>
+      </div>
+
+      <div class="login-hero">
+        <h1>Votre informatique,<br><span>pilotée en toute clarté.</span></h1>
+        <p>
+          Un espace unique et cloisonné pour suivre votre parc, vos abonnements,
+          vos contrats de support et vos demandes d'onboarding ou d'offboarding.
+        </p>
+        <div class="login-features">
+          <div class="login-feature">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+            <span>Inventaire du parc synchronisé depuis la base PostgreSQL</span>
+          </div>
+          <div class="login-feature">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <span>Contrats, consommations et échéances suivis en temps réel</span>
+          </div>
+          <div class="login-feature">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            <span>Cloisonnement strict par client et journal d'audit complet</span>
+          </div>
+          <div class="login-feature">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <span>API d'ingestion sécurisée et webhooks vers votre PSA</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="login-foot">Démonstration locale — FastAPI · PostgreSQL · aucune dépendance cloud.</div>
+    </div>
+
+    <div class="login-panel">
+      <div class="login-card">
+        <div class="brand-mark" style="margin-bottom:22px;">
+          <div class="brand-badge">ESN</div>
+          <div>
+            <div class="brand-title" style="color:var(--text-primary);">Portail Client ESN</div>
+            <div class="brand-subtitle">Espace client sécurisé</div>
+          </div>
+        </div>
+
+        <h2>Connexion</h2>
+        <p class="login-sub">Identifiez-vous pour accéder à votre périmètre.</p>
+
+        <div class="login-error hidden" id="login-error"></div>
+
+        <form id="login-form" autocomplete="on">
+          <div class="login-field">
+            <label for="login-email">Adresse e-mail</label>
+            <input class="input" id="login-email" name="email" type="email" autocomplete="username"
+                   placeholder="prenom.nom@client.fr" required>
+          </div>
+          <div class="login-field">
+            <label for="login-password">Mot de passe</label>
+            <input class="input" id="login-password" name="password" type="password"
+                   autocomplete="current-password" placeholder="••••••••••" required>
+          </div>
+          <div class="login-field hidden" id="mfa-field">
+            <label for="login-mfa">Code d'authentification à deux facteurs</label>
+            <input class="input" id="login-mfa" name="mfa_code" type="text" inputmode="numeric"
+                   maxlength="6" autocomplete="one-time-code" placeholder="000000">
+          </div>
+          <button class="btn btn-primary login-submit" id="login-submit" type="submit">Se connecter</button>
+        </form>
+
+        <div class="login-divider">Comptes de démonstration</div>
+        <div class="demo-grid" id="demo-accounts"></div>
+        <p class="login-note">
+          Mot de passe commun : <strong>Demo!2026</strong> — MFA désactivée sur cette maquette.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       COQUILLE APPLICATIVE
+       ====================================================================== -->
+  <div class="layout-shell hidden" id="app-shell">
+
+    <aside class="sidebar" id="sidebar" aria-label="Navigation principale">
+      <div class="sidebar-brand">
+        <div class="brand-mark">
+          <div class="brand-badge">ESN</div>
+          <div>
+            <div class="brand-title">Portail Client ESN</div>
+            <div class="brand-subtitle">BDD synchronisée</div>
+          </div>
+        </div>
+        <button type="button" class="sidebar-close-btn" id="sidebar-close" aria-label="Fermer le menu">✕</button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-group-title">Suivi &amp; Opérations</div>
+
+        <button type="button" class="nav-item active" data-view="dashboard">
+          <span class="nav-item-left">
+            <svg class="nav-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+            Tableau de bord
+          </span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="parc">
+          <span class="nav-item-left">
+            <svg class="nav-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+            Parc Informatique
+          </span>
+          <span class="nav-count" id="nav-parc-count">0</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="contrats" id="nav-contrats">
+          <span class="nav-item-left">
+            <svg class="nav-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            Abonnements &amp; Contrats
+          </span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="formulaires">
+          <span class="nav-item-left">
+            <svg class="nav-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+            Formulaires
+          </span>
+          <span class="nav-count" id="nav-req-count">0</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="utilisateurs">
+          <span class="nav-item-left">
+            <svg class="nav-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            Utilisateurs &amp; RBAC
+          </span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="faq">
+          <span class="nav-item-left">
+            <svg class="nav-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            FAQ Client
+          </span>
+        </button>
+
+        <div id="nav-group-esn" class="hidden">
+          <div class="nav-group-title">Exploitation ESN</div>
+          <button type="button" class="nav-item" data-view="doc-esn">
+            <span class="nav-item-left">
+              <svg class="nav-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+              Documentation ESN
+            </span>
+            <span class="nav-count indigo">Admin</span>
+          </button>
+          <button type="button" class="nav-item" data-view="admin">
+            <span class="nav-item-left">
+              <svg class="nav-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              API &amp; Audit
+            </span>
+            <span class="nav-count indigo">Admin</span>
+          </button>
+        </div>
+      </nav>
+
+      <div class="sidebar-user">
+        <div class="avatar-circle" id="sidebar-initials">—</div>
+        <div style="min-width:0;">
+          <div class="sidebar-user-name" id="sidebar-name">—</div>
+          <div class="sidebar-user-role" id="sidebar-role">—</div>
+        </div>
+        <button type="button" class="sidebar-logout" id="logout-btn" title="Se déconnecter" aria-label="Se déconnecter">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-burger" id="mobile-burger" aria-label="Ouvrir le menu">☰</button>
+          <div class="topbar-title" id="topbar-title">Tableau de bord</div>
+          <div class="status-chip" title="Connexion active à la base PostgreSQL locale">
+            <span class="status-dot"></span>
+            <span>Base PostgreSQL connectée</span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="selector-box" id="client-selector-box">
+            <label for="client-select">Client</label>
+            <select id="client-select">
+              <option value="ALL">Tous les clients</option>
+            </select>
+          </div>
+          <button type="button" class="user-chip" id="user-chip" title="Mon profil">
+            <span class="avatar-circle" id="topbar-initials">—</span>
+            <span>
+              <span class="user-chip-name" id="topbar-name">—</span>
+              <span class="user-chip-role" id="topbar-role">—</span>
+            </span>
+          </button>
+        </div>
+      </header>
+
+      <main class="content-container">
+
+        <!-- ============================ TABLEAU DE BORD ============================ -->
+        <section id="view-dashboard" class="view-panel active">
+          <div class="view-header">
+            <div>
+              <h1 class="view-heading">Tableau de bord</h1>
+              <p class="view-sub">Synthèse des équipements, utilisateurs, contrats et demandes en cours.</p>
+            </div>
+            <div class="header-actions">
+              <button type="button" class="btn btn-secondary" data-goto="parc">Voir le parc</button>
+              <button type="button" class="btn btn-primary" data-goto="formulaires" id="dash-new-request">Nouveau formulaire</button>
+            </div>
+          </div>
+
+          <div class="sync-banner">
+            <div>
+              <div class="sync-banner-title">Données issues de la base PostgreSQL synchronisée</div>
+              <div class="sync-banner-text">
+                Le portail consulte une API sécurisée et cloisonnée par client. Les référentiels sont
+                alimentés par un serveur d'ingestion externe via la clé d'API dédiée (voir Documentation ESN).
+              </div>
+            </div>
+            <span class="badge badge-green">Lecture seule côté navigateur</span>
+          </div>
+
+          <div class="grid-4" id="dash-kpis">
+            <div class="card kpi-box"><span class="kpi-title">Chargement…</span><span class="kpi-num">—</span><span class="kpi-meta">&nbsp;</span></div>
+            <div class="card kpi-box"><span class="kpi-title">Chargement…</span><span class="kpi-num">—</span><span class="kpi-meta">&nbsp;</span></div>
+            <div class="card kpi-box"><span class="kpi-title">Chargement…</span><span class="kpi-num">—</span><span class="kpi-meta">&nbsp;</span></div>
+            <div class="card kpi-box"><span class="kpi-title">Chargement…</span><span class="kpi-num">—</span><span class="kpi-meta">&nbsp;</span></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <h2 class="card-title">Dernières demandes</h2>
+                <button type="button" class="btn btn-secondary btn-sm" data-goto="formulaires">Toutes les demandes</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Réf.</th><th>Type</th><th>Objet</th><th>Statut</th></tr></thead>
+                  <tbody id="dash-requests"><tr><td colspan="4"><div class="empty-state">Chargement…</div></td></tr></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2 class="card-title">Alertes &amp; échéances</h2>
+                <button type="button" class="btn btn-secondary btn-sm" data-goto="contrats" data-requires-contracts>Détail contrats</button>
+              </div>
+              <div class="card-body" id="dash-alerts"><div class="empty-state">Chargement…</div></div>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top:16px;">
+            <div class="card">
+              <div class="card-head"><h2 class="card-title">Consommation des contrats</h2></div>
+              <div class="card-body stack" id="dash-consumption"><div class="empty-state">Chargement…</div></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h2 class="card-title">Activité récente</h2></div>
+              <div class="card-body" id="dash-activity"><div class="empty-state">Chargement…</div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================== PARC ============================== -->
+        <section id="view-parc" class="view-panel">
+          <div class="view-header">
+            <div>
+              <h1 class="view-heading">Parc Informatique</h1>
+              <p class="view-sub">Inventaire des postes et équipements synchronisés en base de données.</p>
+            </div>
+            <div class="header-actions">
+              <button type="button" class="btn btn-secondary" id="parc-export-csv" data-requires-exports>Exporter CSV</button>
+              <button type="button" class="btn btn-secondary" id="parc-export-xlsx" data-requires-exports>Exporter Excel</button>
+              <button type="button" class="btn btn-primary hidden" id="parc-add" data-requires-asset-write>+ Ajouter un équipement</button>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <div class="field grow-2">
+              <label for="parc-search">Recherche</label>
+              <input type="search" class="input" id="parc-search" placeholder="Hôte, modèle, série, marque, utilisateur…">
+            </div>
+            <div class="field">
+              <label for="parc-type">Type d'équipement</label>
+              <select class="select" id="parc-type"><option value="ALL">Tous les types</option></select>
+            </div>
+            <div class="field">
+              <label for="parc-status">Statut</label>
+              <select class="select" id="parc-status"><option value="ALL">Tous les statuts</option></select>
+            </div>
+            <div class="field" style="flex:0 0 auto;min-width:0;">
+              <label>&nbsp;</label>
+              <button type="button" class="btn btn-secondary" id="parc-reset">Réinitialiser</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Équipements (<span id="parc-count">0</span>)</span>
+              <span class="card-note" id="parc-summary">Source : base PostgreSQL synchronisée</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Équipement</th><th>Client</th><th>Type</th><th>N° de série</th>
+                    <th>Utilisateur</th><th>Garantie</th><th>Statut</th><th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="parc-tbody"><tr><td colspan="8"><div class="empty-state">Chargement…</div></td></tr></tbody>
+              </table>
+            </div>
+            <div class="table-footer" id="parc-footer"></div>
+          </div>
+        </section>
+
+        <!-- ========================== CONTRATS ========================== -->
+        <section id="view-contrats" class="view-panel">
+          <div class="view-header">
+            <div>
+              <h1 class="view-heading">Abonnements &amp; Contrats</h1>
+              <p class="view-sub">Licences SaaS/M365, services managés et suivi des heures/tickets de support.</p>
+            </div>
+            <div class="header-actions" id="contrats-actions">
+              <button type="button" class="btn btn-secondary hidden" data-admin-only data-create="subscription">+ Abonnement</button>
+              <button type="button" class="btn btn-secondary hidden" data-admin-only data-create="contract">+ Contrat</button>
+              <button type="button" class="btn btn-primary hidden" data-admin-only data-create="service">+ Service</button>
+            </div>
+          </div>
+
+          <h2 class="section-title">Abonnements SaaS &amp; Microsoft 365</h2>
+          <div class="grid-3" id="subscriptions-grid" style="margin-bottom:20px;"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><h2 class="card-title">Contrats de support (consommé / inclus)</h2></div>
+              <div class="card-body stack" id="contracts-list"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h2 class="card-title">Services managés</h2></div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Service</th><th>Client</th><th>Périmètre</th><th>SLA</th><th>Statut</th></tr></thead>
+                  <tbody id="services-tbody"><tr><td colspan="5"><div class="empty-state">Chargement…</div></td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================== FORMULAIRES ========================== -->
+        <section id="view-formulaires" class="view-panel">
+          <div class="view-header">
+            <div>
+              <h1 class="view-heading">Formulaires</h1>
+              <p class="view-sub">Onboarding, demande spécifique et offboarding avec pré-remplissage automatique.</p>
+            </div>
+          </div>
+
+          <div class="banner-warning hidden" id="form-readonly">
+            Votre profil <strong>Gestionnaire lecture seule</strong> permet de consulter les demandes
+            mais pas d'en soumettre de nouvelles.
+          </div>
+
+          <div class="tabs" id="form-tabs">
+            <button type="button" class="tab active" data-form-tab="onboarding">Onboarding</button>
+            <button type="button" class="tab" data-form-tab="specific">Demande spécifique</button>
+            <button type="button" class="tab" data-form-tab="offboarding">Offboarding</button>
+          </div>
+
+          <div class="grid-2" id="forms-layout" style="align-items:start;">
+            <div id="forms-column" class="stack">
+              <!-- ONBOARDING -->
+              <form id="form-onboarding" class="card card-body form-panel" novalidate>
+                <h2 class="card-title" style="margin-bottom:14px;">Formulaire Onboarding (arrivée)</h2>
+                <div class="form-grid">
+                  <div class="form-col">
+                    <label for="onb-client">Client *</label>
+                    <select class="select" id="onb-client" name="client_id" required></select>
+                  </div>
+                  <div class="form-col">
+                    <label for="onb-date">Date d'arrivée *</label>
+                    <input type="date" class="input" id="onb-date" name="arrival_date" required>
+                  </div>
+                  <div class="form-col">
+                    <label for="onb-name">Prénom et nom *</label>
+                    <input type="text" class="input" id="onb-name" name="full_name" placeholder="ex : Julien Faure" required>
+                  </div>
+                  <div class="form-col">
+                    <label for="onb-job">Poste</label>
+                    <input type="text" class="input" id="onb-job" name="job_title" placeholder="ex : Chef de projet">
+                  </div>
+                  <div class="form-col">
+                    <label for="onb-department">Service / département</label>
+                    <input type="text" class="input" id="onb-department" name="department" placeholder="ex : Production">
+                  </div>
+                  <div class="form-col">
+                    <label for="onb-email">E-mail professionnel</label>
+                    <input type="email" class="input" id="onb-email" name="email" placeholder="prenom.nom@client.fr">
+                  </div>
+                  <div class="form-col">
+                    <label for="onb-equipment">Équipement souhaité</label>
+                    <select class="select" id="onb-equipment" name="equipment">
+                      <option>PC Portable Standard</option>
+                      <option>PC Fixe Bureau</option>
+                      <option>MacBook Pro</option>
+                      <option>Smartphone Pro</option>
+                      <option>Aucun matériel</option>
+                    </select>
+                  </div>
+                  <div class="form-col">
+                    <label for="onb-license">Licence / accès</label>
+                    <select class="select" id="onb-license" name="license">
+                      <option>Microsoft 365 Business Standard</option>
+                      <option>Microsoft 365 Business Premium</option>
+                      <option>Adobe Creative Cloud</option>
+                      <option>Aucune licence</option>
+                    </select>
+                  </div>
+                  <div class="form-col span-2">
+                    <label for="onb-notes">Accès particuliers &amp; remarques</label>
+                    <textarea class="textarea" id="onb-notes" name="notes" rows="2" placeholder="Dossiers partagés, groupes, matériel complémentaire…"></textarea>
+                  </div>
+                </div>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary">Enregistrer la demande d'onboarding</button>
+                </div>
+              </form>
+
+              <!-- DEMANDE SPÉCIFIQUE -->
+              <form id="form-specific" class="card card-body form-panel hidden" novalidate>
+                <h2 class="card-title" style="margin-bottom:14px;">Formulaire Demande spécifique</h2>
+                <div class="form-grid">
+                  <div class="form-col">
+                    <label for="spec-client">Client *</label>
+                    <select class="select" id="spec-client" name="client_id" required></select>
+                  </div>
+                  <div class="form-col">
+                    <label for="spec-priority">Priorité</label>
+                    <select class="select" id="spec-priority" name="priority">
+                      <option value="normal">Normale</option>
+                      <option value="high">Élevée</option>
+                      <option value="low">Basse</option>
+                    </select>
+                  </div>
+                  <div class="form-col span-2">
+                    <label for="spec-subject">Objet de la demande *</label>
+                    <input type="text" class="input" id="spec-subject" name="subject" placeholder="ex : Création boîte partagée compta" required>
+                  </div>
+                  <div class="form-col">
+                    <label for="spec-due">Échéance souhaitée</label>
+                    <input type="date" class="input" id="spec-due" name="due_date">
+                  </div>
+                  <div class="form-col">
+                    <label for="spec-target">Utilisateur concerné (optionnel)</label>
+                    <select class="select" id="spec-target" name="target_user_id"><option value="">— Aucun —</option></select>
+                  </div>
+                  <div class="form-col span-2">
+                    <label for="spec-description">Description détaillée *</label>
+                    <textarea class="textarea" id="spec-description" name="description" rows="4" placeholder="Précisez le périmètre, les utilisateurs ou postes concernés…" required></textarea>
+                  </div>
+                </div>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary">Enregistrer la demande spécifique</button>
+                </div>
+              </form>
+
+              <!-- OFFBOARDING -->
+              <form id="form-offboarding" class="card card-body form-panel hidden" novalidate>
+                <h2 class="card-title" style="margin-bottom:14px;">Formulaire Offboarding (départ)</h2>
+                <div class="form-grid">
+                  <div class="form-col">
+                    <label for="off-client">Client *</label>
+                    <select class="select" id="off-client" name="client_id" required></select>
+                  </div>
+                  <div class="form-col">
+                    <label for="off-user">Utilisateur existant *</label>
+                    <select class="select" id="off-user" name="target_user_id" required><option value="">— Sélectionner —</option></select>
+                  </div>
+                  <div class="form-col">
+                    <label for="off-date">Date effective de départ *</label>
+                    <input type="date" class="input" id="off-date" name="effective_date" required>
+                  </div>
+                  <div class="form-col">
+                    <label for="off-restitution">Restitution du matériel</label>
+                    <select class="select" id="off-restitution" name="restitution">
+                      <option>Remise au référent interne</option>
+                      <option>Retour agence ESN</option>
+                      <option>Aucun matériel à restituer</option>
+                    </select>
+                  </div>
+                  <div class="form-col span-2">
+                    <div class="prefill-panel" id="off-prefill">
+                      Sélectionnez un utilisateur pour pré-remplir son poste, son matériel et ses licences.
+                    </div>
+                  </div>
+                  <div class="form-col span-2">
+                    <label for="off-transfer">Transfert des données / messagerie vers</label>
+                    <input type="text" class="input" id="off-transfer" name="transfer_to" placeholder="ex : Responsable de service">
+                  </div>
+                  <div class="form-col span-2">
+                    <label for="off-notes">Remarques</label>
+                    <textarea class="textarea" id="off-notes" name="notes" rows="2" placeholder="Consignes particulières, accès à révoquer…"></textarea>
+                  </div>
+                </div>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-danger-soft">Enregistrer la demande d'offboarding</button>
+                </div>
+              </form>
+
+              <div class="card hidden" id="form-no-create">
+                <div class="card-body">
+                  <div class="empty-state">
+                    Votre profil ne permet pas de soumettre une demande.
+                    Consultez la liste des demandes ci-contre.
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" id="requests-card">
+              <div class="card-head">
+                <h2 class="card-title">Demandes</h2>
+                <select class="select" id="req-status-filter" style="max-width:190px;">
+                  <option value="ALL">Tous les statuts</option>
+                  <option value="submitted">Soumise</option>
+                  <option value="in_progress">En cours de traitement</option>
+                  <option value="waiting_client">En attente client</option>
+                  <option value="closed">Clôturée</option>
+                  <option value="cancelled">Annulée</option>
+                </select>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Réf.</th><th>Type</th><th>Objet</th><th>Statut</th></tr></thead>
+                  <tbody id="requests-tbody"><tr><td colspan="4"><div class="empty-state">Chargement…</div></td></tr></tbody>
+                </table>
+              </div>
+              <div class="table-footer" id="requests-footer"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================== UTILISATEURS ========================== -->
+        <section id="view-utilisateurs" class="view-panel">
+          <div class="view-header">
+            <div>
+              <h1 class="view-heading">Utilisateurs &amp; RBAC</h1>
+              <p class="view-sub">Filtrage combiné par client et type de profil, gestion des comptes et matrice des droits.</p>
+            </div>
+            <button type="button" class="btn btn-primary hidden" id="users-add" data-requires-user-manage>+ Ajouter un utilisateur</button>
+          </div>
+
+          <div class="filter-bar">
+            <div class="field">
+              <label for="users-client">Client</label>
+              <select class="select" id="users-client"><option value="ALL">Tous les clients</option></select>
+            </div>
+            <div class="field">
+              <label for="users-role">Type de profil</label>
+              <select class="select" id="users-role">
+                <option value="ALL">Tous les profils</option>
+                <option value="admin">Admin ESN</option>
+                <option value="manager">Gestionnaire</option>
+                <option value="viewer">Gestionnaire lecture seule</option>
+                <option value="user">User</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="users-status">Statut</label>
+              <select class="select" id="users-status">
+                <option value="ALL">Tous les statuts</option>
+                <option value="active">Actif</option>
+                <option value="pending">En attente</option>
+                <option value="suspended">Suspendu</option>
+                <option value="archived">Archivé</option>
+              </select>
+            </div>
+            <div class="field grow-2">
+              <label for="users-search">Recherche</label>
+              <input type="search" class="input" id="users-search" placeholder="Nom, e-mail, matricule, poste, service…">
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:18px;">
+            <div class="card-head">
+              <span class="card-title">Comptes utilisateurs (<span id="users-count">0</span>)</span>
+              <span class="card-note" id="users-summary"></span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Utilisateur</th><th>Client(s)</th><th>Profil</th><th>Statut</th><th>Matériel</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="users-tbody"><tr><td colspan="6"><div class="empty-state">Chargement…</div></td></tr></tbody>
+              </table>
+            </div>
+            <div class="table-footer" id="users-footer"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2 class="card-title">Matrice récapitulative des droits (RBAC)</h2></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Profil</th><th>Périmètre</th><th>Parc &amp; contrats</th><th>Formulaires</th><th>Utilisateurs</th><th>Documentation ESN</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><span class="badge badge-indigo">Admin ESN</span></td>
+                    <td>Tous les clients</td><td>Lecture / écriture</td><td>Création / suivi</td>
+                    <td>Ajout / édition / suppression</td><td>Visible</td>
+                  </tr>
+                  <tr>
+                    <td><span class="badge badge-blue">Gestionnaire</span></td>
+                    <td>Client(s) rattaché(s)</td><td>Lecture (statut &amp; affectation parc)</td>
+                    <td>Création / suivi</td><td>Ajout / édition (hors Admin)</td><td>Masquée</td>
+                  </tr>
+                  <tr>
+                    <td><span class="badge badge-amber">Gestionnaire lecture seule</span></td>
+                    <td>Client(s) rattaché(s)</td><td>Lecture seule</td><td>Lecture seule</td>
+                    <td>Lecture seule</td><td>Masquée</td>
+                  </tr>
+                  <tr>
+                    <td><span class="badge badge-slate">User</span></td>
+                    <td>Son compte &amp; son poste</td><td>Son équipement uniquement</td>
+                    <td>Demande spécifique</td><td>Sa fiche uniquement</td><td>Masquée</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================== FAQ ============================== -->
+        <section id="view-faq" class="view-panel">
+          <div class="view-header">
+            <div>
+              <h1 class="view-heading">FAQ Client</h1>
+              <p class="view-sub">Questions fréquentes sur le suivi du parc, les contrats, les formulaires et la sécurité.</p>
+            </div>
+            <div class="header-actions">
+              <button type="button" class="btn btn-secondary hidden" id="faq-add" data-admin-only>+ Nouvelle entrée</button>
+              <button type="button" class="btn btn-primary" id="faq-new-request">Aller au formulaire Demande spécifique</button>
+            </div>
+          </div>
+
+          <div class="card card-body" style="margin-bottom:16px;">
+            <div class="field" style="min-width:100%;margin-bottom:12px;">
+              <label for="faq-search">Recherche instantanée</label>
+              <input type="search" class="input" id="faq-search" placeholder="Rechercher un mot-clé (ex : garantie, onboarding, licence, rôle)…">
+            </div>
+            <div class="tabs" id="faq-categories" style="margin-bottom:0;"></div>
+          </div>
+
+          <div id="faq-list"><div class="empty-state">Chargement…</div></div>
+        </section>
+
+        <!-- ========================= DOCUMENTATION ESN ========================= -->
+        <section id="view-doc-esn" class="view-panel">
+          <div class="view-header">
+            <div>
+              <h1 class="view-heading">Documentation ESN</h1>
+              <p class="view-sub">Architecture d'ingestion vers la base, contrats JSON, API sécurisée et runbooks d'exploitation.</p>
+            </div>
+            <span class="badge badge-indigo">Profil : Admin ESN</span>
+          </div>
+
+          <div class="sync-banner">
+            <div>
+              <div class="sync-banner-title">Flux d'alimentation</div>
+              <div class="sync-banner-text">
+                Outils internes ESN (RMM / PSA / MDM / annuaire) → serveur d'ingestion externe dédié →
+                API d'ingestion authentifiée par clé Bearer → base PostgreSQL → portail client (lecture).
+              </div>
+            </div>
+            <span class="badge badge-green">Aucune écriture directe depuis le navigateur</span>
+          </div>
+
+          <div class="card card-body" style="margin-bottom:16px;">
+            <h2 class="card-title" style="margin-bottom:10px;">Endpoints de l'API d'ingestion</h2>
+            <div class="endpoint"><span class="method post">POST</span><code>/api/v1/clients/{client_code}/users</code><span class="card-note">Upsert utilisateur(s) — clé : e-mail normalisé</span></div>
+            <div class="endpoint"><span class="method post">POST</span><code>/api/v1/clients/{client_code}/assets</code><span class="card-note">Upsert équipement(s) — clé : serial_number</span></div>
+            <div class="endpoint"><span class="method post">POST</span><code>/api/v1/clients/{client_code}/subscriptions</code><span class="card-note">Upsert abonnement(s) — clé : vendor + label</span></div>
+            <div class="endpoint"><span class="method post">POST</span><code>/api/v1/clients/{client_code}/contracts</code><span class="card-note">Upsert contrat(s) — clé : ref</span></div>
+            <div class="endpoint"><span class="method get">GET</span><code>/api/v1/integration/requests</code><span class="card-note">Demandes autorisées par le périmètre de la clé</span></div>
+            <div class="endpoint"><span class="method get">GET</span><code>/api/v1/integration/requests/{ref}</code><span class="card-note">Détail d'une demande</span></div>
+            <div class="endpoint"><span class="method patch">PATCH</span><code>/api/v1/integration/requests/{ref}</code><span class="card-note">Statut, ticket PSA, assignation</span></div>
+            <p class="card-note" style="margin-top:10px;">
+              Authentification : en-tête <code>Authorization: Bearer esn_…</code>. Documentation interactive :
+              <a href="/api/docs" target="_blank" rel="noopener">/api/docs</a>.
+            </p>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:16px;">
+            <div class="card">
+              <div class="card-head"><h2 class="card-title">Contrat JSON — référentiel parc</h2><span class="badge badge-slate">clé : serial_number</span></div>
+              <div class="card-body">
+                <div class="json-box"><pre>{
+  "serial_number": "SN-88412A",
+  "hostname": "PC-ACME-01",
+  "type": "laptop",
+  "brand": "Dell",
+  "model": "Latitude 5440",
+  "assigned_user_email": "s.martin@acme-ind.fr",
+  "warranty_end": "2027-11-15",
+  "status": "in_service"
+}</pre></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h2 class="card-title">Contrat JSON — contrat de support</h2><span class="badge badge-slate">clé : ref</span></div>
+              <div class="card-body">
+                <div class="json-box"><pre>{
+  "ref": "CTR-ACME-2026",
+  "label": "Carnet d'heures Support N1/N2",
+  "contract_type": "hours_pack",
+  "included_quantity": 50,
+  "consumed_quantity": 16,
+  "unit": "h",
+  "ends_on": "2026-12-31"
+}</pre></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card card-body">
+              <h2 class="card-title" style="margin-bottom:10px;">Règles de réconciliation en base</h2>
+              <ul style="padding-left:18px;color:var(--text-secondary);font-size:12.5px;display:flex;flex-direction:column;gap:6px;">
+                <li><strong>Équipements :</strong> rapprochement déterministe sur <code>client + serial_number</code>.</li>
+                <li><strong>Utilisateurs :</strong> rapprochement sur l'adresse e-mail professionnelle normalisée en minuscules.</li>
+                <li><strong>Abonnements :</strong> clé <code>vendor + label</code> ; contrats : clé <code>ref</code>.</li>
+                <li><strong>Cloisonnement multi-tenant :</strong> chaque ligne est rattachée à un identifiant client strict.</li>
+                <li><strong>Rôle du navigateur :</strong> aucune connexion ni push API depuis le portail.</li>
+              </ul>
+            </div>
+            <div class="card card-body">
+              <h2 class="card-title" style="margin-bottom:10px;">Runbooks d'exploitation ESN</h2>
+              <ul style="padding-left:18px;color:var(--text-secondary);font-size:12.5px;display:flex;flex-direction:column;gap:6px;">
+                <li><strong>Écart de synchronisation :</strong> consulter les logs d'ingestion dans « API &amp; Audit » et le statut de la base.</li>
+                <li><strong>Onboarding / offboarding :</strong> reprendre les demandes soumises dans le PSA, exécuter la prestation puis mettre à jour le statut.</li>
+                <li><strong>Contrôle RBAC :</strong> vérifier qu'aucun compte client ne dispose du rôle Admin ni d'un accès multi-clients non autorisé.</li>
+                <li><strong>Rotation des clés :</strong> créer une nouvelle clé, basculer le connecteur, puis révoquer l'ancienne depuis « API &amp; Audit ».</li>
+                <li><strong>Webhooks :</strong> contrôler les livraisons en échec et la signature HMAC reçue par le PSA.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================== API & AUDIT ========================== -->
+        <section id="view-admin" class="view-panel">
+          <div class="view-header">
+            <div>
+              <h1 class="view-heading">API &amp; Audit</h1>
+              <p class="view-sub">Supervision technique, clés d'API, journal d'audit et intégrations webhook.</p>
+            </div>
+            <span class="badge badge-indigo">Admin ESN</span>
+          </div>
+
+          <div class="grid-4" id="admin-counters" style="margin-bottom:16px;"></div>
+
+          <div class="tabs" id="admin-tabs">
+            <button type="button" class="tab active" data-admin-tab="tokens">Clés d'API</button>
+            <button type="button" class="tab" data-admin-tab="audit">Journal d'audit</button>
+            <button type="button" class="tab" data-admin-tab="webhooks">Webhooks</button>
+            <button type="button" class="tab" data-admin-tab="sync">Synchronisation</button>
+          </div>
+
+          <div id="admin-panel-tokens" class="admin-panel">
+            <div class="card">
+              <div class="card-head">
+                <h2 class="card-title">Clés d'API</h2>
+                <button type="button" class="btn btn-primary btn-sm" id="token-add">+ Générer une clé</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Libellé</th><th>Préfixe</th><th>Périmètre</th><th>Scopes</th><th>Créée le</th><th>Dernier usage</th><th>Statut</th><th>Actions</th></tr></thead>
+                  <tbody id="tokens-tbody"><tr><td colspan="8"><div class="empty-state">Chargement…</div></td></tr></tbody>
+                </table>
+              </div>
+              <div class="table-footer">Les clés complètes ne sont affichées qu'à la création. Seul le préfixe est conservé en clair.</div>
+            </div>
+          </div>
+
+          <div id="admin-panel-audit" class="admin-panel hidden">
+            <div class="filter-bar">
+              <div class="field grow-2">
+                <label for="audit-search">Recherche</label>
+                <input type="search" class="input" id="audit-search" placeholder="Acteur, action, identifiant de ressource…">
+              </div>
+              <div class="field">
+                <label for="audit-action">Action</label>
+                <input type="text" class="input" id="audit-action" placeholder="ex : request">
+              </div>
+              <div class="field">
+                <label for="audit-actor">Type d'acteur</label>
+                <select class="select" id="audit-actor">
+                  <option value="">Tous</option>
+                  <option value="user">Utilisateur</option>
+                  <option value="api">API</option>
+                  <option value="system">Système</option>
+                </select>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head">
+                <span class="card-title">Journal d'audit (<span id="audit-count">0</span>)</span>
+                <span class="card-note">Horodatage serveur · 200 dernières entrées</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Date</th><th>Acteur</th><th>Action</th><th>Ressource</th><th>Client</th><th>IP</th><th>Détails</th></tr></thead>
+                  <tbody id="audit-tbody"><tr><td colspan="7"><div class="empty-state">Chargement…</div></td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="admin-panel-webhooks" class="admin-panel hidden">
+            <div class="card" style="margin-bottom:16px;">
+              <div class="card-head">
+                <h2 class="card-title">Endpoints webhook</h2>
+                <button type="button" class="btn btn-primary btn-sm" id="webhook-add">+ Ajouter un endpoint</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Libellé</th><th>URL</th><th>Client</th><th>Livraisons</th><th>Statut</th><th>Créé le</th></tr></thead>
+                  <tbody id="webhook-endpoints-tbody"><tr><td colspan="6"><div class="empty-state">Chargement…</div></td></tr></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card" style="margin-bottom:16px;">
+              <div class="card-head"><h2 class="card-title">File des livraisons</h2><span class="card-note">Signature HMAC-SHA256 · retries automatiques</span></div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>#</th><th>Endpoint</th><th>Demande</th><th>Statut</th><th>Tentatives</th><th>Réponse</th><th>Envoyé le</th><th>Erreur</th></tr></thead>
+                  <tbody id="webhook-deliveries-tbody"><tr><td colspan="8"><div class="empty-state">Chargement…</div></td></tr></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><h2 class="card-title">Payloads reçus par le simulateur PSA</h2><span class="badge badge-green">Webhook sink local</span></div>
+              <div class="card-body stack" id="webhook-received-list"><div class="empty-state">Chargement…</div></div>
+            </div>
+          </div>
+
+          <div id="admin-panel-sync" class="admin-panel hidden">
+            <div class="card">
+              <div class="card-head">
+                <h2 class="card-title">Derniers appels de l'API d'ingestion</h2>
+                <span class="card-note">Acteur de type API</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Date</th><th>Action</th><th>Ressource</th><th>Client</th><th>Clé / acteur</th><th>Détails</th></tr></thead>
+                  <tbody id="sync-tbody"><tr><td colspan="6"><div class="empty-state">Chargement…</div></td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Racines des surfaces flottantes -->
+  <div class="modal-overlay" id="modal-overlay" aria-hidden="true">
+    <div class="modal" id="modal" role="dialog" aria-modal="true"></div>
+  </div>
+  <div class="drawer-overlay" id="drawer-overlay" aria-hidden="true">
+    <div class="drawer" id="drawer" role="dialog" aria-modal="true"></div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

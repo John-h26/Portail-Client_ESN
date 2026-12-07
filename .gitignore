@@ -1,0 +1,17 @@
+# Environnement Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Base PostgreSQL embarquée (données locales, jamais versionnées)
+pgdata/
+.env.local
+
+# Fichiers déposés par les utilisateurs
+storage/uploads/*
+!storage/uploads/.gitkeep
+
+# Logs et divers
+*.log
+.DS_Store
