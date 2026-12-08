@@ -244,6 +244,15 @@ CREATE TABLE IF NOT EXISTS faq_entries (
 );
 
 -- ---------------------------------------------------------------------------
+-- 6. PARAMÈTRES DU PORTAIL (BRANDING ADMIN)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS portal_settings (
+  key         text PRIMARY KEY,
+  value       text NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- ---------------------------------------------------------------------------
 -- 7. CLÉS D'API, AUDIT, WEBHOOKS
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS api_tokens (

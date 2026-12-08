@@ -5,6 +5,7 @@ import {
   $, $$, api, badge, closeModal, copyText, debounce, emptyState, esc, fmtDate,
   fmtDateTime, openModal, qs, registerView, setBusy, state, toast,
 } from "./core.js";
+import { applyBranding, getBranding, loadBranding } from "./branding.js";
 
 let initialized = false;
 let activePanel = "tokens";
@@ -344,9 +345,34 @@ async function loadSync() {
   }
 }
 
+/* ------------------------------ Branding ------------------------------ */
+async function loadPortalSettings() {
+  await loadBranding();
+  const settings = getBranding();
+  $("#brand-name").value = settings.brand_name || "";
+  $("#brand-logo-path").value = settings.logo_path || "";
+}
+
+async function savePortalSettings() {
+  const button = $("#brand-save");
+  const payload = { brand_name: String($("#brand-name").value || "").trim(), logo_path: String($("#brand-logo-path").value || "").trim() };
+  if (!payload.brand_name) { toast("Le nom du portail est obligatoire.", "error"); return; }
+  setBusy(button, true);
+  try {
+    const data = await api("/admin/portal-settings", { method: "PUT", body: payload });
+    applyBranding({ brand_name: data.brand_name, logo_path: data.logo_path });
+    toast("Branding du portail mis à jour.");
+  } catch (err) {
+    toast(err.message, "error");
+  } finally {
+    setBusy(button, false);
+  }
+}
+
 /* --------------------------------- Panneaux ------------------------------ */
 async function loadPanel(panel = activePanel) {
   if (panel === "tokens") await loadTokens();
+  if (panel === "branding") await loadPortalSettings();
   if (panel === "audit") await loadAudit();
   if (panel === "webhooks") await loadWebhooks();
   if (panel === "sync") await loadSync();
@@ -368,6 +394,7 @@ export function initAdmin() {
   });
   $("#token-add")?.addEventListener("click", openTokenForm);
   $("#webhook-add")?.addEventListener("click", openWebhookForm);
+  $("#brand-save")?.addEventListener("click", savePortalSettings);
 
   $("#audit-search")?.addEventListener("input", debounce((event) => {
     auditFilters.search = event.target.value.trim();

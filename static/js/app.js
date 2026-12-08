@@ -9,6 +9,7 @@ import { initRequests, setFormTab } from "./views-requests.js";
 import { initUsers } from "./views-users.js";
 import { initFaq } from "./views-faq.js";
 import { initAdmin } from "./views-admin.js";
+import { loadBranding } from "./branding.js";
 import "./views-dashboard.js";
 import "./views-parc.js";
 import "./views-contrats.js";
@@ -88,6 +89,7 @@ async function handleLogin(event) {
 
 async function boot() {
   bindGlobalEvents();
+  loadBranding();
   renderDemoAccounts();
   initRequests();
   initUsers();

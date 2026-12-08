@@ -161,7 +161,9 @@ code, pre, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Con
   background: linear-gradient(135deg, #2563eb, #4f46e5);
   color: #fff; font-weight: 800; font-size: 12px;
   display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
 }
+.brand-badge img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .brand-title { color: #fff; font-weight: 700; font-size: 13.5px; line-height: 1.2; white-space: nowrap; }
 .brand-subtitle { color: #94a3b8; font-size: 10.5px; }
 .sidebar-close-btn { display: none; background: transparent; border: none; color: #cbd5e1; font-size: 18px; padding: 4px 8px; }

@@ -216,6 +216,10 @@ class WebhookEndpointCreateIn(Base):
     secret: str = Field(min_length=8)
     client_id: str | None = None
 
+class PortalSettingsUpdateIn(Base):
+    brand_name: str = Field(min_length=1, max_length=120)
+    logo_path: str = Field(min_length=0, max_length=255)
+
 
 # ------------------------------ API d'ingestion ------------------------------
 class UserIngest(Base):

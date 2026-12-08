@@ -7,7 +7,7 @@ import secrets
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from ..db import get_db
-from ..schemas import ApiTokenCreateIn, WebhookEndpointCreateIn
+from ..schemas import ApiTokenCreateIn, PortalSettingsUpdateIn, WebhookEndpointCreateIn
 from ..security import audit, get_current_user, require_admin
 
 router = APIRouter(prefix="/admin", tags=["Exploitation ESN"])
@@ -225,3 +225,24 @@ def sync_logs(limit: int = Query(100, ge=1, le=500),
             (limit,),
         )
         return cur.fetchall()
+
+
+@router.get("/portal-settings", summary="Paramètres de branding du portail (Admin)")
+def get_portal_settings(user=Depends(get_current_user), conn=Depends(get_db)):
+    require_admin(user)
+    with conn.cursor() as cur:
+        cur.execute("SELECT key, value FROM portal_settings")
+        return {row["key"]: row["value"] for row in cur.fetchall()}
+
+
+@router.put("/portal-settings", summary="Mettre à jour le branding du portail (Admin)")
+def update_portal_settings(payload: PortalSettingsUpdateIn, request: Request, user=Depends(get_current_user), conn=Depends(get_db)):
+    require_admin(user)
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO portal_settings (key, value) VALUES ('brand_name', %s), ('logo_path', %s) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()",
+            (payload.brand_name, payload.logo_path),
+        )
+    audit(conn, action="portal_settings.update", user=user, client_id=None, resource_type="portal_settings", resource_id=None,
+          details={"brand_name": payload.brand_name, "logo_path": payload.logo_path}, request=request)
+    return {"brand_name": payload.brand_name, "logo_path": payload.logo_path}

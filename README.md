@@ -16,6 +16,7 @@ L'application est **100 % locale** : PostgreSQL 16 est embarqué via le paquet P
 - [Configuration](#configuration)
 - [Commandes de gestion](#commandes-de-gestion)
 - [Sécurité et limites de la maquette](#sécurité-et-limites-de-la-maquette)
+- [Documentation technique](#documentation-technique)
 
 ## Fonctionnalités
 
@@ -28,6 +29,7 @@ L'application est **100 % locale** : PostgreSQL 16 est embarqué via le paquet P
 - **Utilisateurs et RBAC** : annuaire filtrable, création/édition, profil complet, réinitialisation de mot de passe, archivage.
 - **FAQ cliente** et **documentation ESN** intégrée.
 - **API & Audit** (Admin ESN) : supervision technique, clés d'API, journal d'audit, endpoints webhook et file de livraison, journal de synchronisation.
+- **Branding administrateur** : nom du portail et logo personnalisables depuis l'onglet Admin > Branding (profil Admin ESN uniquement), appliqués à l'écran de connexion et à la navigation.
 - **API REST d'ingestion** authentifiée par clé Bearer (`esn_...`) avec upserts idempotents.
 - **Webhooks sortants** signés HMAC-SHA256, worker asynchrone avec retries, simulateur PSA local.
 - **MFA TOTP** implémentée sans dépendance externe, activable par politique.
@@ -217,3 +219,7 @@ La MFA s'active ensuite depuis le profil de l'utilisateur (secret TOTP généré
 - En-têtes de sécurité basiques (`X-Frame-Options`, `X-Content-Type-Options`, etc.).
 - La maquette est prévue pour un usage local et une recette fonctionnelle. Pour une production : secrets externes, HTTPS, PostgreSQL dédié, stockage objet pour les pièces jointes, MFA obligatoire, sauvegardes et supervision.
 - `pgdata/`, `.env.local` et les fichiers de `storage/uploads/` sont exclus du dépôt par `.gitignore`.
+
+## Documentation technique
+
+Voir [`docs/TECHNICAL.md`](./docs/TECHNICAL.md) pour l’architecture, l’API, la base et le déploiement.

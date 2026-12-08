@@ -786,6 +786,7 @@
 
           <div class="tabs" id="admin-tabs">
             <button type="button" class="tab active" data-admin-tab="tokens">Clés d'API</button>
+            <button type="button" class="tab" data-admin-tab="branding">Branding</button>
             <button type="button" class="tab" data-admin-tab="audit">Journal d'audit</button>
             <button type="button" class="tab" data-admin-tab="webhooks">Webhooks</button>
             <button type="button" class="tab" data-admin-tab="sync">Synchronisation</button>
@@ -804,6 +805,30 @@
                 </table>
               </div>
               <div class="table-footer">Les clés complètes ne sont affichées qu'à la création. Seul le préfixe est conservé en clair.</div>
+            </div>
+          </div>
+
+          <div id="admin-panel-branding" class="admin-panel">
+            <div class="card">
+              <div class="card-head">
+                <h2 class="card-title">Branding du portail</h2>
+                <span class="card-note">Appliqué immédiatement à l'interface — réservé au profil Admin ESN</span>
+              </div>
+              <div class="card-body stack">
+                <div class="form-grid">
+                  <div class="form-col">
+                    <label for="brand-name">Nom affiché du portail</label>
+                    <input class="input" id="brand-name" maxlength="120" placeholder="Portail Client ESN">
+                  </div>
+                  <div class="form-col">
+                    <label for="brand-logo-path">Chemin du logo (URL ou chemin statique)</label>
+                    <input class="input" id="brand-logo-path" maxlength="255" placeholder="/static/mon-logo.webp">
+                  </div>
+                </div>
+                <div class="form-actions">
+                  <button type="button" class="btn btn-primary" id="brand-save">Enregistrer</button>
+                </div>
+              </div>
             </div>
           </div>
 

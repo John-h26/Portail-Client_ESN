@@ -74,6 +74,8 @@ async def security_headers(request: Request, call_next):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
     return response
 
 
@@ -84,6 +86,17 @@ def health(conn=Depends(get_db)):
         row = cur.fetchone()
     return {"status": "ok", "version": config.APP_VERSION, "database": "ok",
             "postgres": row["v"].split(" on ")[0], "time": row["t"]}
+
+
+@app.get(f"{API}/portal-settings", include_in_schema=False)
+def public_portal_settings(conn=Depends(get_db)):
+    """Branding public (nom affiché + logo) utilisé par l'écran de connexion."""
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT key, value FROM portal_settings")
+            return {row["key"]: row["value"] for row in cur.fetchall()}
+    except Exception:
+        return {}
 
 
 @app.post(f"{API}/dev/webhook-sink", include_in_schema=False)
