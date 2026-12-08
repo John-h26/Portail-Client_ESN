@@ -111,8 +111,9 @@ function renderContracts() {
 
 function renderServices() {
   const tbody = $("#services-tbody");
+  const isAdmin = state.user?.role === "admin";
   if (!services.length) {
-    tbody.innerHTML = `<tr><td colspan="5">${emptyState("Aucun service managé.", "🛠️")}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6">${emptyState("Aucun service managé.", "🛠️")}</td></tr>`;
     return;
   }
   tbody.innerHTML = services.map((service) => `
@@ -122,7 +123,14 @@ function renderServices() {
       <td>${esc(service.scope || "—")}</td>
       <td>${esc(service.sla || "—")}</td>
       <td>${statusBadge(service.status)}</td>
+      <td>${isAdmin ? `<button type="button" class="btn btn-ghost btn-sm" data-service-edit="${esc(service.id)}">Modifier</button>` : "—"}</td>
     </tr>`).join("");
+  tbody.querySelectorAll("[data-service-edit]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const service = services.find((item) => item.id === button.dataset.serviceEdit);
+      if (service) openServiceForm(service);
+    });
+  });
 }
 
 async function loadContrats() {
@@ -262,23 +270,24 @@ function openContractForm(contract = null) {
 }
 
 /* ---------------------------- Service managé ----------------------------- */
-function openServiceForm() {
-  const selectedClient = defaultClientId();
+function openServiceForm(service = null) {
+  const editing = Boolean(service);
+  const selectedClient = service?.client_id || defaultClientId();
   openModal({
-    title: "Nouveau service managé",
+    title: editing ? "Modifier le service managé" : "Nouveau service managé",
     body: `
       <form id="service-form">
         <div class="form-grid">
-          <div class="form-col"><label>Client *</label><select class="select" name="client_id">${clientOptions(selectedClient)}</select></div>
-          <div class="form-col"><label>Nom du service *</label><input class="input" name="name" required placeholder="Supervision serveurs"></div>
-          <div class="form-col"><label>Périmètre</label><input class="input" name="scope" placeholder="Serveurs, sauvegarde, réseau"></div>
-          <div class="form-col"><label>SLA</label><input class="input" name="sla" placeholder="8h ouvrées · P1 4h"></div>
-          <div class="form-col"><label>Statut</label><select class="select" name="status"><option value="active">Actif</option><option value="suspended">Suspendu</option><option value="ended">Terminé</option></select></div>
+          <div class="form-col"><label>Client *</label><select class="select" name="client_id" ${editing ? "disabled" : ""}>${clientOptions(selectedClient)}</select></div>
+          <div class="form-col"><label>Nom du service *</label><input class="input" name="name" required value="${esc(service?.name || "")}" placeholder="Supervision serveurs"></div>
+          <div class="form-col"><label>Périmètre</label><input class="input" name="scope" value="${esc(service?.scope || "")}" placeholder="Serveurs, sauvegarde, réseau"></div>
+          <div class="form-col"><label>SLA</label><input class="input" name="sla" value="${esc(service?.sla || "")}" placeholder="8h ouvrées · P1 4h"></div>
+          <div class="form-col"><label>Statut</label><select class="select" name="status"><option value="active" ${service?.status === "active" ? "selected" : ""}>Actif</option><option value="suspended" ${service?.status === "suspended" ? "selected" : ""}>Suspendu</option><option value="ended" ${service?.status === "ended" ? "selected" : ""}>Terminé</option></select></div>
         </div>
       </form>`,
     footer: `
       <button type="button" class="btn btn-secondary" data-close-modal>Annuler</button>
-      <button type="button" class="btn btn-primary" id="service-save">Créer le service</button>`,
+      <button type="button" class="btn btn-primary" id="service-save">${editing ? "Enregistrer" : "Créer le service"}</button>`,
   });
 
   const save = $("#service-save");
@@ -287,16 +296,17 @@ function openServiceForm() {
     if (!form.reportValidity()) return;
     const data = new FormData(form);
     const payload = {
-      client_id: data.get("client_id"),
       name: String(data.get("name")).trim(),
       scope: String(data.get("scope") || "").trim() || null,
       sla: String(data.get("sla") || "").trim() || null,
       status: data.get("status"),
     };
+    if (!editing) payload.client_id = data.get("client_id");
     setBusy(save, true);
     try {
-      await api("/services", { method: "POST", body: payload });
-      toast("Service managé créé.");
+      if (editing) await api(`/services/${service.id}`, { method: "PATCH", body: payload });
+      else await api("/services", { method: "POST", body: payload });
+      toast(editing ? "Service managé mis à jour." : "Service managé créé.");
       closeModal();
       await loadContrats();
     } catch (err) {

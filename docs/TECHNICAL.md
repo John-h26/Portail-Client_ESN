@@ -6,8 +6,10 @@
 - [Base de données](#base-de-données)
 - [API](#api)
 - [Authentification et RBAC](#authentification-et-rbac)
+- [Mise à jour des utilisateurs via l'API](#mise-à-jour-des-utilisateurs-via-lapi)
 - [Webhooks sortants](#webhooks-sortants)
 - [Branding administratif](#branding-administratif)
+- [Maintenance](#maintenance)
 - [Déploiement et exécution](#déploiement-et-exécution)
 
 ## Architecture globale
@@ -59,6 +61,83 @@ Documentation interactive : `http://127.0.0.1:8000/api/docs`.
 - Profils : Admin ESN, Gestionnaire, Gestionnaire lecture seule, User.
 - Portée cloisonnée par `client_id`.
 
+## Mise à jour des utilisateurs via l'API
+
+L'API d'ingestion permet de créer ou de mettre à jour un utilisateur en une seule opération (upsert) :
+
+```http
+POST /api/v1/clients/{client_code}/users
+Authorization: Bearer esn_...
+Content-Type: application/json
+```
+
+L'alias `PUT` est accepté. La clé de réconciliation est l'adresse e-mail professionnelle, normalisée en minuscules. Le corps peut contenir un objet unique ou un tableau d'objets (traitement en lot).
+
+### Champs du corps
+
+| Champ | Obligatoire | Description |
+| --- | --- | --- |
+| `email` | oui | Clé de réconciliation (`EmailStr`). Un e-mail déjà rattaché à un autre tenant renvoie `409`. |
+| `full_name` | oui | Nom complet. |
+| `role` | non | `manager`, `viewer` ou `user` (pas d'admin via l'API). Défaut : `user`. |
+| `status` | non | `active`, `suspended`, `pending` ou `archived`. Défaut : `active`. |
+| `job_title` | non | Poste. |
+| `department` | non | Service / département. |
+| `manager_name` | non | Responsable hiérarchique. |
+| `phone` | non | Téléphone. |
+| `matricule` | non | Matricule interne. |
+| `password` | non | S'il est fourni, remplace le mot de passe (politique de robustesse validée). Sans mot de passe lors d'une création, le compte est créé en statut `pending`. |
+
+### Exemples
+
+Création complète :
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/clients/ACME/users \
+  -H "Authorization: Bearer esn_demo01_DemoTokenPortailESN2026" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "j.dupont@acme-ind.fr",
+    "full_name": "Julien Dupont",
+    "role": "user",
+    "status": "active",
+    "job_title": "Technicien",
+    "department": "Maintenance",
+    "phone": "+33 1 23 45 67 89",
+    "matricule": "ACME-1042",
+    "password": "MotDePasse!2026"
+  }'
+```
+
+Mise à jour partielle (le mot de passe est conservé s'il n'est pas fourni) :
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/clients/ACME/users \
+  -H "Authorization: Bearer esn_demo01_DemoTokenPortailESN2026" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "j.dupont@acme-ind.fr",
+    "full_name": "Julien Dupont",
+    "role": "manager",
+    "status": "active",
+    "job_title": "Responsable maintenance",
+    "department": "Maintenance",
+    "phone": "+33 1 23 45 67 90"
+  }'
+```
+
+### Réponse et contrôle d'accès
+
+```json
+{ "client": "ACME", "processed": 1,
+  "results": [{ "id": "…", "email": "j.dupont@acme-ind.fr", "action": "updated" }] }
+```
+
+- Scope `write` requis : une clé en lecture seule (par exemple `esn_nova01_…`) reçoit `403`.
+- Une clé limitée à un client ne peut pas écrire sur un autre tenant (`403` / `409`).
+- Chaque upsert est journalisé dans `audit_log` et visible dans **API & Audit → Synchronisation**.
+- La mise à jour depuis l'interface web utilise `PATCH /api/v1/users/{id}` avec un jeton de session (JWT), pas une clé d'API.
+
 ## Webhooks sortants
 
 - Endpoint : `POST /api/v1/dev/webhook-sink`.
@@ -82,6 +161,14 @@ Corps PUT typique :
 ```
 
 Le module `static/js/branding.js` applique le branding au démarrage (`app.js`) et après enregistrement : titres de la sidebar et de l'écran de connexion, badge/logo et favicon. Les fichiers statiques sont servis avec `Cache-Control: no-cache` afin que les mises à jour soient prises en compte après rechargement.
+
+## Maintenance
+
+L'onglet **Admin > Maintenance** propose la réinitialisation complète du jeu de données de démonstration :
+
+- endpoint : `POST /api/v1/admin/reset-data` (profil Admin ESN uniquement, journalisé `admin.reset_data`) ;
+- action : truncate de toutes les tables métier puis rechargement du seed (3 clients, 10 utilisateurs, parc, contrats, demandes, FAQ, webhooks, audit) ;
+- les sessions JWT en cours sont invalidées et les jetons API reviennent aux valeurs de démonstration ; le branding `portal_settings` est conservé.
 
 ## Déploiement et exécution
 

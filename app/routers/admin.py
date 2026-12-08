@@ -246,3 +246,17 @@ def update_portal_settings(payload: PortalSettingsUpdateIn, request: Request, us
     audit(conn, action="portal_settings.update", user=user, client_id=None, resource_type="portal_settings", resource_id=None,
           details={"brand_name": payload.brand_name, "logo_path": payload.logo_path}, request=request)
     return {"brand_name": payload.brand_name, "logo_path": payload.logo_path}
+
+
+@router.post("/reset-data", summary="Réinitialiser le jeu de données de démonstration (Admin ESN)")
+def reset_demo_data(request: Request, user=Depends(get_current_user), conn=Depends(get_db)):
+    """Vide la base et recharge le jeu de démonstration (clients, comptes, parc, contrats, demandes)."""
+    require_admin(user)
+    from ..seed import reset as reset_seed
+    from ..seed import seed as seed_demo
+
+    reset_seed(conn)
+    seed_demo(conn)
+    audit(conn, action="admin.reset_data", user=user, client_id=None,
+          resource_type="database", details={"scope": "demo"}, request=request)
+    return {"ok": True}

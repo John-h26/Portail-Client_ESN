@@ -364,8 +364,8 @@
               <div class="card-head"><h2 class="card-title">Services managés</h2></div>
               <div class="table-wrap">
                 <table>
-                  <thead><tr><th>Service</th><th>Client</th><th>Périmètre</th><th>SLA</th><th>Statut</th></tr></thead>
-                  <tbody id="services-tbody"><tr><td colspan="5"><div class="empty-state">Chargement…</div></td></tr></tbody>
+                  <thead><tr><th>Service</th><th>Client</th><th>Périmètre</th><th>SLA</th><th>Statut</th><th>Actions</th></tr></thead>
+                  <tbody id="services-tbody"><tr><td colspan="6"><div class="empty-state">Chargement…</div></td></tr></tbody>
                 </table>
               </div>
             </div>
@@ -716,6 +716,74 @@
             </p>
           </div>
 
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-head">
+              <h2 class="card-title">Mise à jour des utilisateurs via l'API</h2>
+              <span class="badge badge-indigo">POST / PUT · upsert e-mail</span>
+            </div>
+            <div class="card-body stack">
+              <p style="color:var(--text-secondary);font-size:13px;">
+                L'endpoint <code>POST /api/v1/clients/{client_code}/users</code> (alias <code>PUT</code>) crée
+                l'utilisateur s'il n'existe pas, ou le met à jour s'il existe déjà. La clé de réconciliation est
+                l'adresse e-mail professionnelle, normalisée en minuscules. Un corps peut contenir un objet ou
+                un tableau d'objets pour un traitement en lot.
+              </p>
+
+              <div class="endpoint"><span class="method post">POST</span><code>/api/v1/clients/ACME/users</code><span class="card-note">Upsert simple ou multiple · scope write requis</span></div>
+
+              <div class="grid-2">
+                <div>
+                  <div class="card-title" style="font-size:12.5px;margin:10px 0 6px;">Création / mise à jour complète</div>
+                  <div class="json-box"><pre>curl -X POST http://127.0.0.1:8000/api/v1/clients/ACME/users \
+  -H "Authorization: Bearer esn_demo01_DemoTokenPortailESN2026" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "j.dupont@acme-ind.fr",
+    "full_name": "Julien Dupont",
+    "role": "user",
+    "status": "active",
+    "job_title": "Technicien",
+    "department": "Maintenance",
+    "manager_name": "Sophie Martin",
+    "phone": "+33 1 23 45 67 89",
+    "matricule": "ACME-1042",
+    "password": "MotDePasse!2026"
+  }'</pre></div>
+                </div>
+                <div>
+                  <div class="card-title" style="font-size:12.5px;margin:10px 0 6px;">Mise à jour partielle sans mot de passe</div>
+                  <div class="json-box"><pre>curl -X POST http://127.0.0.1:8000/api/v1/clients/ACME/users \
+  -H "Authorization: Bearer esn_demo01_DemoTokenPortailESN2026" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "j.dupont@acme-ind.fr",
+    "full_name": "Julien Dupont",
+    "role": "manager",
+    "status": "active",
+    "job_title": "Responsable maintenance",
+    "department": "Maintenance",
+    "phone": "+33 1 23 45 67 90"
+  }'</pre></div>
+                </div>
+              </div>
+
+              <table class="kv-table">
+                <tr><td><code>email</code> *</td><td>Clé de réconciliation (EmailStr, minuscules). Un e-mail déjà rattaché à un autre tenant renvoie 409.</td></tr>
+                <tr><td><code>full_name</code> *</td><td>Nom complet affiché dans l'annuaire.</td></tr>
+                <tr><td><code>role</code></td><td><code>manager</code>, <code>viewer</code> ou <code>user</code> (pas d'admin via l'API). Défaut : <code>user</code>.</td></tr>
+                <tr><td><code>status</code></td><td><code>active</code>, <code>suspended</code>, <code>pending</code> ou <code>archived</code>. Défaut : <code>active</code>.</td></tr>
+                <tr><td><code>job_title</code>, <code>department</code>, <code>manager_name</code>, <code>phone</code>, <code>matricule</code></td><td>Champs descriptifs facultatifs, remplacés à chaque upsert.</td></tr>
+                <tr><td><code>password</code></td><td>Facultatif. S'il est fourni, le mot de passe est remplacé (politique de robustesse validée). Sans mot de passe lors d'une création, le compte est créé en statut <code>pending</code>.</td></tr>
+              </table>
+
+              <ul style="padding-left:18px;color:var(--text-secondary);font-size:12.5px;display:flex;flex-direction:column;gap:4px;">
+                <li>Réponse : <code>{"client":"ACME","processed":1,"results":[{"id":"…","email":"…","action":"created|updated"}]}</code>.</li>
+                <li>Chaque upsert est journalisé dans l'audit et visible dans <strong>API &amp; Audit → Synchronisation</strong>.</li>
+                <li>Une clé en lecture seule (<code>esn_nova01_…</code>) renvoie 403 ; une clé limitée à un client ne peut pas écrire sur un autre tenant.</li>
+              </ul>
+            </div>
+          </div>
+
           <div class="grid-2" style="margin-bottom:16px;">
             <div class="card">
               <div class="card-head"><h2 class="card-title">Contrat JSON — référentiel parc</h2><span class="badge badge-slate">clé : serial_number</span></div>
@@ -790,6 +858,7 @@
             <button type="button" class="tab" data-admin-tab="audit">Journal d'audit</button>
             <button type="button" class="tab" data-admin-tab="webhooks">Webhooks</button>
             <button type="button" class="tab" data-admin-tab="sync">Synchronisation</button>
+            <button type="button" class="tab" data-admin-tab="maintenance">Maintenance</button>
           </div>
 
           <div id="admin-panel-tokens" class="admin-panel">
@@ -907,6 +976,29 @@
                   <thead><tr><th>Date</th><th>Action</th><th>Ressource</th><th>Client</th><th>Clé / acteur</th><th>Détails</th></tr></thead>
                   <tbody id="sync-tbody"><tr><td colspan="6"><div class="empty-state">Chargement…</div></td></tr></tbody>
                 </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="admin-panel-maintenance" class="admin-panel hidden">
+            <div class="card">
+              <div class="card-head">
+                <h2 class="card-title">Réinitialisation des données</h2>
+                <span class="badge badge-red">Zone sensible</span>
+              </div>
+              <div class="card-body stack">
+                <p style="color:var(--text-secondary);font-size:13px;">
+                  Supprime <strong>toutes</strong> les données du portail (clients, utilisateurs, parc, abonnements,
+                  contrats, demandes, FAQ, audit, webhooks, jetons API) puis recharge le jeu de démonstration
+                  d'origine : 3 clients, 10 utilisateurs, le parc, les contrats et les demandes.
+                </p>
+                <p class="card-note">
+                  Toutes les sessions en cours seront invalidées et les jetons API reviennent aux valeurs de démonstration.
+                  Action réservée au profil <strong>Admin ESN</strong>, journalisée dans l'audit.
+                </p>
+                <div class="form-actions">
+                  <button type="button" class="btn btn-danger-soft" id="reset-data">Réinitialiser les données</button>
+                </div>
               </div>
             </div>
           </div>

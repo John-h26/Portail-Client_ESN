@@ -11,6 +11,7 @@ from ..schemas import (
     ContractCreateIn,
     ContractUpdateIn,
     ServiceCreateIn,
+    ServiceUpdateIn,
     SubscriptionCreateIn,
     SubscriptionUpdateIn,
 )
@@ -184,3 +185,25 @@ def create_service(payload: ServiceCreateIn, request: Request,
     audit(conn, action="service.create", user=user, client_id=payload.client_id,
           resource_type="service", resource_id=new_id, request=request)
     return {"id": new_id}
+
+
+@router.patch("/services/{service_id}", summary="Modifier un service managé (Admin ESN)")
+def update_service(service_id: str, payload: ServiceUpdateIn, request: Request,
+                   user=Depends(get_current_user), conn=Depends(get_db)):
+    require_admin(user)
+    data = payload.model_dump(exclude_unset=True)
+    if not data:
+        return {"ok": True}
+    with conn.cursor() as cur:
+        cur.execute("SELECT client_id FROM managed_services WHERE id = %s", (service_id,))
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Service managé introuvable.")
+        set_clause = ", ".join(f"{k} = %s" for k in data)
+        cur.execute(
+            f"UPDATE managed_services SET {set_clause}, updated_at = now() WHERE id = %s",
+            (*data.values(), service_id),
+        )
+    audit(conn, action="service.update", user=user, client_id=row["client_id"],
+          resource_type="service", resource_id=service_id, request=request)
+    return {"ok": True}

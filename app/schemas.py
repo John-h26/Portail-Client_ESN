@@ -158,6 +158,13 @@ class ServiceCreateIn(Base):
     status: Literal["active", "suspended", "ended"] = "active"
 
 
+class ServiceUpdateIn(Base):
+    name: str | None = Field(default=None, min_length=1, max_length=160)
+    scope: str | None = None
+    sla: str | None = None
+    status: Literal["active", "suspended", "ended"] | None = None
+
+
 # ---------------------------------- Demandes ---------------------------------
 class RequestCreateIn(Base):
     type: RequestType
@@ -173,6 +180,12 @@ class RequestCreateIn(Base):
 class RequestStatusIn(Base):
     status: RequestStatus
     comment: str | None = None
+
+
+class RequestAdminUpdateIn(Base):
+    subject: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = None
+    priority: Literal["low", "normal", "high"] | None = None
 
 
 class RequestCommentIn(Base):

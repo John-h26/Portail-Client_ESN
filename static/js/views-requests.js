@@ -325,6 +325,7 @@ function renderPayload(payload) {
 
 function renderRequestDrawer(detail) {
   const role = state.user?.role;
+  const isAdmin = role === "admin";
   const canComment = role !== "viewer";
   const canManage = ["admin", "manager"].includes(role);
   const transitions = canManage ? (TRANSITIONS[detail.status] || []) : [];
@@ -359,6 +360,7 @@ function renderRequestDrawer(detail) {
       <div class="modal-title">${esc(detail.ref)} ${statusBadge(detail.status)}</div>
       <div class="card-note">${esc(detail.subject || "")}</div>`,
     body: `
+      ${isAdmin ? `<div class="header-actions" style="margin-bottom:12px;"><button class="btn btn-secondary btn-sm" id="req-admin-edit">Modifier la demande</button></div>` : ""}
       <div class="detail-grid">
         <div class="detail-item"><div class="detail-label">Type</div><div class="detail-value">${requestTypeBadge(detail.type, detail.type_label)}</div></div>
         <div class="detail-item"><div class="detail-label">Priorité</div><div class="detail-value">${priorityBadge(detail.priority)}</div></div>
@@ -445,6 +447,7 @@ function renderRequestDrawer(detail) {
   });
 
   $("#req-status-open")?.addEventListener("click", () => openStatusModal(detail, transitions));
+  $("#req-admin-edit")?.addEventListener("click", () => openRequestEditModal(detail));
 }
 
 export async function openRequestDrawer(requestId) {
@@ -454,6 +457,52 @@ export async function openRequestDrawer(requestId) {
   } catch (err) {
     toast(err.message, "error");
   }
+}
+
+function openRequestEditModal(detail) {
+  const priorities = [["low", "Basse"], ["normal", "Normale"], ["high", "Haute"]];
+  openModal({
+    title: `Modifier ${detail.ref}`,
+    size: "lg",
+    body: `
+      <form id="request-edit-form">
+        <div class="form-grid">
+          <div class="form-col span-2"><label>Sujet *</label><input class="input" name="subject" required maxlength="200" value="${esc(detail.subject || "")}"></div>
+          <div class="form-col"><label>Priorité</label><select class="select" name="priority">${priorities.map(([value, label]) => `<option value="${value}" ${detail.priority === value ? "selected" : ""}>${label}</option>`).join("")}</select></div>
+        </div>
+        <div class="form-col" style="margin-top:12px;">
+          <label>Description</label>
+          <textarea class="textarea" name="description" rows="5">${esc(detail.description || "")}</textarea>
+        </div>
+      </form>`,
+    footer: `
+      <button type="button" class="btn btn-secondary" data-close-modal>Annuler</button>
+      <button type="button" class="btn btn-primary" id="request-edit-save">Enregistrer</button>`,
+  });
+
+  const save = $("#request-edit-save");
+  save.addEventListener("click", async () => {
+    const form = $("#request-edit-form");
+    if (!form.reportValidity()) return;
+    const data = new FormData(form);
+    const payload = {
+      subject: String(data.get("subject")).trim(),
+      priority: data.get("priority"),
+      description: String(data.get("description") || "").trim() || null,
+    };
+    setBusy(save, true);
+    try {
+      await api(`/requests/${detail.id}`, { method: "PATCH", body: payload });
+      toast("Demande mise à jour.");
+      closeModal();
+      await loadRequests();
+      openRequestDrawer(detail.id);
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      setBusy(save, false);
+    }
+  });
 }
 
 function openStatusModal(detail, transitions) {

@@ -2,8 +2,9 @@
    VUE — API & AUDIT (ADMIN ESN)
    ========================================================================== */
 import {
-  $, $$, api, badge, closeModal, copyText, debounce, emptyState, esc, fmtDate,
-  fmtDateTime, openModal, qs, registerView, setBusy, state, toast,
+  $, $$, api, badge, clearSession, closeDrawer, closeModal, copyText, debounce,
+  emptyState, esc, fmtDate, fmtDateTime, openModal, qs, registerView, setBusy,
+  showLogin, state, toast,
 } from "./core.js";
 import { applyBranding, getBranding, loadBranding } from "./branding.js";
 
@@ -369,6 +370,41 @@ async function savePortalSettings() {
   }
 }
 
+/* ------------------------------ Maintenance ----------------------------- */
+function confirmResetData() {
+  openModal({
+    title: "Réinitialiser les données ?",
+    body: `
+      <p class="detail-value" style="margin-bottom:10px;">
+        Cette action supprime <strong>toutes</strong> les données et recharge le jeu de démonstration.
+      </p>
+      <p class="card-note">
+        Les sessions en cours et les jetons API personnalisés seront invalidés. Les comptes de démonstration
+        (mot de passe <strong>Demo!2026</strong>) seront recréés.
+      </p>`,
+    footer: `
+      <button type="button" class="btn btn-secondary" data-close-modal>Annuler</button>
+      <button type="button" class="btn btn-danger-soft" id="reset-data-confirm">Confirmer la réinitialisation</button>`,
+  });
+  $("#reset-data-confirm")?.addEventListener("click", runResetData);
+}
+
+async function runResetData() {
+  const button = $("#reset-data-confirm");
+  setBusy(button, true, "Réinitialisation…");
+  try {
+    await api("/admin/reset-data", { method: "POST" });
+    clearSession();
+    closeModal();
+    closeDrawer();
+    showLogin();
+    toast("Données de démonstration réinitialisées. Reconnectez-vous.");
+  } catch (err) {
+    toast(err.message, "error");
+    setBusy(button, false);
+  }
+}
+
 /* --------------------------------- Panneaux ------------------------------ */
 async function loadPanel(panel = activePanel) {
   if (panel === "tokens") await loadTokens();
@@ -395,6 +431,7 @@ export function initAdmin() {
   $("#token-add")?.addEventListener("click", openTokenForm);
   $("#webhook-add")?.addEventListener("click", openWebhookForm);
   $("#brand-save")?.addEventListener("click", savePortalSettings);
+  $("#reset-data")?.addEventListener("click", confirmResetData);
 
   $("#audit-search")?.addEventListener("input", debounce((event) => {
     auditFilters.search = event.target.value.trim();

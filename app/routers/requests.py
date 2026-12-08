@@ -13,12 +13,13 @@ from psycopg.types.json import Jsonb
 
 from .. import config
 from ..db import get_db
-from ..schemas import RequestCommentIn, RequestCreateIn, RequestStatusIn
+from ..schemas import RequestAdminUpdateIn, RequestCommentIn, RequestCreateIn, RequestStatusIn
 from ..security import (
     audit,
     ensure_client_access,
     get_current_user,
     has_perm,
+    require_admin,
     require_perm,
     require_staff,
     resolve_scope,
@@ -309,6 +310,27 @@ def update_status(request_id: str, payload: RequestStatusIn, request: Request,
     audit(conn, action="request.status_changed", user=user, client_id=row["client_id"],
           resource_type="request", resource_id=request_id,
           details={"ref": row["ref"], "from": row["status"], "to": payload.status}, request=request)
+    return _request_detail(conn, request_id)
+
+
+@router.patch("/{request_id}", summary="Modifier manuellement une demande (Admin ESN)")
+def admin_update_request(request_id: str, payload: RequestAdminUpdateIn, request: Request,
+                         user=Depends(get_current_user), conn=Depends(get_db)):
+    require_admin(user)
+    row = _fetch_request(conn, request_id)
+    ensure_client_access(conn, user, row["client_id"])
+    data = payload.model_dump(exclude_unset=True)
+    if not data:
+        return _request_detail(conn, request_id)
+    set_clause = ", ".join(f"{k} = %s" for k in data)
+    with conn.cursor() as cur:
+        cur.execute(
+            f"UPDATE requests SET {set_clause}, updated_at = now() WHERE id = %s",
+            (*data.values(), request_id),
+        )
+    audit(conn, action="request.admin_update", user=user, client_id=row["client_id"],
+          resource_type="request", resource_id=request_id,
+          details={"ref": row["ref"], "fields": sorted(data.keys())}, request=request)
     return _request_detail(conn, request_id)
 
 
