@@ -30,6 +30,7 @@ L'application est **100 % locale** : PostgreSQL 16 est embarqué via le paquet P
 - **FAQ cliente** et **documentation ESN** intégrée.
 - **API & Audit** (Admin ESN) : supervision technique, clés d'API, journal d'audit, endpoints webhook et file de livraison, journal de synchronisation.
 - **Branding administrateur** : nom du portail et logo personnalisables depuis l'onglet Admin > Branding (profil Admin ESN uniquement), appliqués à l'écran de connexion et à la navigation.
+- **Maintenance administrateur** : sauvegarde / restauration logique de la base (fichiers JSON dans `backups/`), mode démonstration avec bandeau, et réinitialisation du jeu de données — depuis Admin > Maintenance (Admin ESN uniquement).
 - **API REST d'ingestion** authentifiée par clé Bearer (`esn_...`) avec upserts idempotents.
 - **Webhooks sortants** signés HMAC-SHA256, worker asynchrone avec retries, simulateur PSA local.
 - **MFA TOTP** implémentée sans dépendance externe, activable par politique.
@@ -124,6 +125,7 @@ portail-client-esn/
 │   ├── db.py              # Pool psycopg3
 │   ├── security.py        # JWT, scrypt, RBAC, portée clients, audit
 │   ├── seed.py            # Jeu de démonstration
+│   ├── backup.py          # Sauvegarde / restauration logique JSON
 │   ├── webhooks.py        # Enqueue + livraison signée HMAC
 │   ├── worker.py          # Worker asynchrone de livraison
 │   └── routers/           # auth, dashboard, clients, assets, users, contracts,
@@ -133,6 +135,7 @@ portail-client-esn/
 │   ├── css/app.css
 │   └── js/                # core.js, app.js, views-*.js (modules ES natifs)
 ├── storage/uploads/       # Pièces jointes des demandes
+├── backups/               # Sauvegardes JSON locales (non versionnées)
 └── pgdata/                # Instance PostgreSQL embarquée (non versionnée)
 ```
 

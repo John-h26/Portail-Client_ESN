@@ -5,9 +5,17 @@ import hashlib
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import FileResponse
 
+from ..backup import create_backup, get_backup_path, list_backups, restore_backup
 from ..db import get_db
-from ..schemas import ApiTokenCreateIn, PortalSettingsUpdateIn, WebhookEndpointCreateIn
+from ..schemas import (
+    ApiTokenCreateIn,
+    DemoModeIn,
+    PortalSettingsUpdateIn,
+    RestoreBackupIn,
+    WebhookEndpointCreateIn,
+)
 from ..security import audit, get_current_user, require_admin
 
 router = APIRouter(prefix="/admin", tags=["Exploitation ESN"])
@@ -260,3 +268,62 @@ def reset_demo_data(request: Request, user=Depends(get_current_user), conn=Depen
     audit(conn, action="admin.reset_data", user=user, client_id=None,
           resource_type="database", details={"scope": "demo"}, request=request)
     return {"ok": True}
+
+
+@router.get("/backups", summary="Lister les sauvegardes de la base (Admin ESN)")
+def get_backups(user=Depends(get_current_user)):
+    require_admin(user)
+    return {"items": list_backups()}
+
+
+@router.post("/backups", summary="Créer une sauvegarde de la base (Admin ESN)", status_code=201)
+def post_backup(request: Request, user=Depends(get_current_user), conn=Depends(get_db)):
+    require_admin(user)
+    info = create_backup(conn)
+    audit(conn, action="admin.backup", user=user, client_id=None,
+          resource_type="database", details=info, request=request)
+    return info
+
+
+@router.get("/backups/{name}", summary="Télécharger une sauvegarde (Admin ESN)")
+def download_backup(name: str, user=Depends(get_current_user)):
+    require_admin(user)
+    path = get_backup_path(name)
+    return FileResponse(path, media_type="application/json", filename=name)
+
+
+@router.post("/restore", summary="Restaurer une sauvegarde de la base (Admin ESN)")
+def post_restore(payload: RestoreBackupIn, request: Request,
+                 user=Depends(get_current_user), conn=Depends(get_db)):
+    require_admin(user)
+    info = restore_backup(conn, payload.name)
+    audit(conn, action="admin.restore", user=user, client_id=None,
+          resource_type="database", details={"name": payload.name, **info}, request=request)
+    return {"ok": True, **info}
+
+
+@router.get("/demo-mode", summary="État du mode démonstration (Admin ESN)")
+def get_demo_mode(user=Depends(get_current_user), conn=Depends(get_db)):
+    require_admin(user)
+    with conn.cursor() as cur:
+        cur.execute("SELECT value FROM portal_settings WHERE key = 'demo_mode'")
+        row = cur.fetchone()
+    return {"enabled": bool(row and str(row["value"]).lower() in ("true", "1", "on"))}
+
+
+@router.put("/demo-mode", summary="Activer / désactiver le mode démonstration (Admin ESN)")
+def set_demo_mode(payload: DemoModeIn, request: Request,
+                  user=Depends(get_current_user), conn=Depends(get_db)):
+    require_admin(user)
+    value = "true" if payload.enabled else "false"
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO portal_settings (key, value) VALUES ('demo_mode', %s)
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+            """,
+            (value,),
+        )
+    audit(conn, action="admin.demo_mode", user=user, client_id=None,
+          resource_type="portal_settings", details={"enabled": payload.enabled}, request=request)
+    return {"enabled": payload.enabled}

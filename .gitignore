@@ -12,6 +12,9 @@ pgdata/
 storage/uploads/*
 !storage/uploads/.gitkeep
 
+# Sauvegardes locales de la base
+backups/
+
 # Logs et divers
 *.log
 .DS_Store

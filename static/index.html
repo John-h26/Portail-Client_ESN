@@ -217,6 +217,12 @@
         </div>
       </header>
 
+      <div class="demo-banner hidden" data-demo-mode role="status">
+        <span class="demo-banner-dot" aria-hidden="true"></span>
+        <strong>Mode démonstration</strong>
+        <span>Les données affichées sont fictives. Les modifications restent locales à cette instance.</span>
+      </div>
+
       <main class="content-container">
 
         <!-- ============================ TABLEAU DE BORD ============================ -->
@@ -981,6 +987,42 @@
           </div>
 
           <div id="admin-panel-maintenance" class="admin-panel hidden">
+            <div class="card" style="margin-bottom:16px;">
+              <div class="card-head">
+                <h2 class="card-title">Mode démonstration</h2>
+                <span class="badge badge-slate" id="demo-mode-badge">Désactivé</span>
+              </div>
+              <div class="card-body stack">
+                <p style="color:var(--text-secondary);font-size:13px;">
+                  Active ou désactive le bandeau <strong>« Mode démonstration »</strong> affiché en haut du portail.
+                  Ce réglage ne modifie pas les données : la réinitialisation reste une action distincte.
+                </p>
+                <p class="card-note">
+                  L'état est persisté dans la base et s'applique à tous les utilisateurs. Réservé au profil
+                  <strong>Admin ESN</strong> et journalisé dans l'audit.
+                </p>
+                <div class="form-actions">
+                  <button type="button" class="btn btn-secondary" id="demo-mode-toggle">Activer le mode démo</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" style="margin-bottom:16px;">
+              <div class="card-head">
+                <h2 class="card-title">Sauvegardes de la base</h2>
+                <button type="button" class="btn btn-primary btn-sm" id="backup-create">+ Créer une sauvegarde</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Fichier</th><th>Taille</th><th>Créée le</th><th>Actions</th></tr></thead>
+                  <tbody id="backups-tbody"><tr><td colspan="4"><div class="empty-state">Chargement…</div></td></tr></tbody>
+                </table>
+              </div>
+              <div class="table-footer">
+                <span>Sauvegardes logiques JSON stockées dans <code>backups/</code> sur le serveur. La restauration remplace toutes les données actuelles.</span>
+              </div>
+            </div>
+
             <div class="card">
               <div class="card-head">
                 <h2 class="card-title">Réinitialisation des données</h2>

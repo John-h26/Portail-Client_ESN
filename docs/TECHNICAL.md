@@ -164,11 +164,29 @@ Le module `static/js/branding.js` applique le branding au démarrage (`app.js`) 
 
 ## Maintenance
 
-L'onglet **Admin > Maintenance** propose la réinitialisation complète du jeu de données de démonstration :
+L'onglet **Admin > Maintenance** regroupe trois opérations réservées au profil **Admin ESN**, toutes journalisées dans l'audit.
 
-- endpoint : `POST /api/v1/admin/reset-data` (profil Admin ESN uniquement, journalisé `admin.reset_data`) ;
+### Mode démonstration
+
+- endpoints : `GET /api/v1/admin/demo-mode` et `PUT /api/v1/admin/demo-mode` (`{"enabled": true|false}`), actions `admin.demo_mode` ;
+- l'état est persisté dans `portal_settings` (clé `demo_mode`) et exposé publiquement via `GET /api/v1/portal-settings` ;
+- un bandeau **« Mode démonstration »** est affiché en haut du portail lorsque l'option est active ;
+- ce réglage **ne modifie pas les données** : la réinitialisation reste une action distincte.
+
+### Sauvegarde et restauration
+
+- `POST /api/v1/admin/backups` : crée un instantané logique JSON de toutes les tables métier dans `backups/` (action `admin.backup`) ;
+- `GET /api/v1/admin/backups` : liste les sauvegardes disponibles (nom, taille, date) ;
+- `GET /api/v1/admin/backups/{name}` : télécharge une sauvegarde (nom validé par expression régulière, pas de traversée de chemin) ;
+- `POST /api/v1/admin/restore` avec `{"name": "backup_…json"}` : truncate des tables puis réinsertion des lignes dans une seule transaction, réalignement des séquences (action `admin.restore`).
+
+La restauration remplace donc l'intégralité des données ; les sessions JWT en cours peuvent devenir invalides et l'utilisateur est invité à se reconnecter. Le dossier `backups/` n'est pas versionné.
+
+### Réinitialisation du jeu de démonstration
+
+- endpoint : `POST /api/v1/admin/reset-data` (action `admin.reset_data`) ;
 - action : truncate de toutes les tables métier puis rechargement du seed (3 clients, 10 utilisateurs, parc, contrats, demandes, FAQ, webhooks, audit) ;
-- les sessions JWT en cours sont invalidées et les jetons API reviennent aux valeurs de démonstration ; le branding `portal_settings` est conservé.
+- les sessions JWT en cours sont invalidées et les jetons API reviennent aux valeurs de démonstration ; le branding et le mode démonstration (`portal_settings`) sont conservés.
 
 ## Déploiement et exécution
 

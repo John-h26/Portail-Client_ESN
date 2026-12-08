@@ -234,6 +234,14 @@ class PortalSettingsUpdateIn(Base):
     logo_path: str = Field(min_length=0, max_length=255)
 
 
+class RestoreBackupIn(Base):
+    name: str = Field(min_length=1, max_length=180, pattern=r"^[A-Za-z0-9._-]+\.json$")
+
+
+class DemoModeIn(Base):
+    enabled: bool
+
+
 # ------------------------------ API d'ingestion ------------------------------
 class UserIngest(Base):
     email: EmailStr

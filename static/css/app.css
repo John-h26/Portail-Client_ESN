@@ -207,6 +207,16 @@ code, pre, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Con
 .sidebar-logout svg { width: 16px; height: 16px; }
 
 .main-column { flex: 1; margin-left: var(--sidebar-w); display: flex; flex-direction: column; min-width: 0; }
+.demo-banner {
+  display: flex; align-items: center; gap: 9px; flex-wrap: wrap;
+  padding: 8px 22px; background: var(--warning-bg); border-bottom: 1px solid var(--warning-border);
+  color: #92400e; font-size: 12.5px;
+}
+.demo-banner strong { font-weight: 750; letter-spacing: .01em; }
+.demo-banner-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--warning);
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, .18); flex-shrink: 0;
+}
 .topbar {
   height: var(--topbar-h); background: var(--bg-surface); border-bottom: 1px solid var(--border-color);
   padding: 0 22px; display: flex; align-items: center; justify-content: space-between;

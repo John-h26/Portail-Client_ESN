@@ -3,15 +3,17 @@
    ========================================================================== */
 import {
   $, $$, api, badge, clearSession, closeDrawer, closeModal, copyText, debounce,
-  emptyState, esc, fmtDate, fmtDateTime, openModal, qs, registerView, setBusy,
-  showLogin, state, toast,
+  download, emptyState, esc, fmtDate, fmtDateTime, openModal, qs, registerView,
+  setBusy, showLogin, state, toast,
 } from "./core.js";
-import { applyBranding, getBranding, loadBranding } from "./branding.js";
+import { applyBranding, applyDemoMode, getBranding, loadBranding } from "./branding.js";
 
 let initialized = false;
 let activePanel = "tokens";
 let auditRows = [];
 let auditFilters = { search: "", action: "", actor: "" };
+let backups = [];
+let demoModeEnabled = false;
 
 const DELIVERY_TONES = { sent: "green", pending: "amber", failed: "red" };
 
@@ -405,6 +407,151 @@ async function runResetData() {
   }
 }
 
+/* ------------------------------ Mode démo -------------------------------- */
+function setDemoModeUI(enabled) {
+  demoModeEnabled = Boolean(enabled);
+  applyDemoMode(demoModeEnabled);
+  const badgeEl = $("#demo-mode-badge");
+  if (badgeEl) {
+    badgeEl.textContent = demoModeEnabled ? "Activé" : "Désactivé";
+    badgeEl.className = `badge ${demoModeEnabled ? "badge-green" : "badge-slate"}`;
+  }
+  const button = $("#demo-mode-toggle");
+  if (button) button.textContent = demoModeEnabled ? "Désactiver le mode démo" : "Activer le mode démo";
+}
+
+async function loadDemoMode() {
+  try {
+    const data = await api("/admin/demo-mode");
+    setDemoModeUI(data.enabled);
+  } catch (err) {
+    toast(err.message, "error");
+  }
+}
+
+async function toggleDemoMode() {
+  const button = $("#demo-mode-toggle");
+  setBusy(button, true, "Traitement…");
+  try {
+    const data = await api("/admin/demo-mode", { method: "PUT", body: { enabled: !demoModeEnabled } });
+    setBusy(button, false);
+    setDemoModeUI(data.enabled);
+    toast(data.enabled ? "Mode démonstration activé." : "Mode démonstration désactivé.");
+  } catch (err) {
+    setBusy(button, false);
+    toast(err.message, "error");
+  }
+}
+
+/* ------------------------------- Sauvegardes ----------------------------- */
+function fmtBytes(bytes) {
+  const value = Number(bytes) || 0;
+  if (value < 1024) return `${value} o`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} Ko`;
+  return `${(value / (1024 * 1024)).toFixed(1)} Mo`;
+}
+
+async function loadBackups() {
+  const tbody = $("#backups-tbody");
+  if (!tbody) return;
+  try {
+    const data = await api("/admin/backups");
+    backups = data.items || [];
+    renderBackups();
+  } catch (err) {
+    backups = [];
+    tbody.innerHTML = `<tr><td colspan="4">${emptyState(err.message, "⚠️")}</td></tr>`;
+  }
+}
+
+function renderBackups() {
+  const tbody = $("#backups-tbody");
+  if (!tbody) return;
+  if (!backups.length) {
+    tbody.innerHTML = `<tr><td colspan="4">${emptyState("Aucune sauvegarde pour le moment.", "💾")}</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = backups.map((item) => `
+    <tr>
+      <td><span class="cell-main">${esc(item.name)}</span></td>
+      <td>${esc(fmtBytes(item.size))}</td>
+      <td>${esc(fmtDateTime(item.modified_at))}</td>
+      <td>
+        <div class="header-actions">
+          <button type="button" class="btn btn-ghost btn-sm" data-backup-download>Télécharger</button>
+          <button type="button" class="btn btn-danger-soft btn-sm" data-backup-restore>Restaurer</button>
+        </div>
+      </td>
+    </tr>`).join("");
+
+  tbody.querySelectorAll("tr").forEach((row, index) => {
+    const item = backups[index];
+    if (!item) return;
+    row.querySelector("[data-backup-download]")?.addEventListener("click", () => downloadBackup(item.name));
+    row.querySelector("[data-backup-restore]")?.addEventListener("click", () => confirmRestore(item.name));
+  });
+}
+
+async function createBackup() {
+  const button = $("#backup-create");
+  setBusy(button, true, "Sauvegarde…");
+  try {
+    const info = await api("/admin/backups", { method: "POST" });
+    toast(`Sauvegarde ${info.name} créée (${info.tables} tables).`);
+    await loadBackups();
+  } catch (err) {
+    toast(err.message, "error");
+  } finally {
+    setBusy(button, false);
+  }
+}
+
+async function downloadBackup(name) {
+  try {
+    await download(`/admin/backups/${encodeURIComponent(name)}`, name);
+  } catch (err) {
+    toast(err.message, "error");
+  }
+}
+
+function confirmRestore(name) {
+  openModal({
+    title: "Restaurer cette sauvegarde ?",
+    body: `
+      <p class="detail-value" style="margin-bottom:10px;">
+        La sauvegarde <strong>${esc(name)}</strong> va remplacer <strong>toutes</strong> les données actuelles.
+      </p>
+      <p class="card-note">
+        Les sessions en cours seront invalidées : vous devrez vous reconnecter après la restauration.
+        Action réservée au profil <strong>Admin ESN</strong> et journalisée dans l'audit.
+      </p>`,
+    footer: `
+      <button type="button" class="btn btn-secondary" data-close-modal>Annuler</button>
+      <button type="button" class="btn btn-danger-soft" id="restore-confirm">Restaurer la sauvegarde</button>`,
+  });
+  $("#restore-confirm")?.addEventListener("click", () => runRestore(name));
+}
+
+async function runRestore(name) {
+  const button = $("#restore-confirm");
+  setBusy(button, true, "Restauration…");
+  try {
+    const info = await api("/admin/restore", { method: "POST", body: { name } });
+    clearSession();
+    closeModal();
+    closeDrawer();
+    showLogin();
+    toast(`Sauvegarde restaurée (${info.rows} lignes). Reconnectez-vous.`);
+  } catch (err) {
+    toast(err.message, "error");
+    setBusy(button, false);
+  }
+}
+
+async function loadMaintenance() {
+  await Promise.all([loadDemoMode(), loadBackups()]);
+}
+
 /* --------------------------------- Panneaux ------------------------------ */
 async function loadPanel(panel = activePanel) {
   if (panel === "tokens") await loadTokens();
@@ -412,6 +559,7 @@ async function loadPanel(panel = activePanel) {
   if (panel === "audit") await loadAudit();
   if (panel === "webhooks") await loadWebhooks();
   if (panel === "sync") await loadSync();
+  if (panel === "maintenance") await loadMaintenance();
 }
 
 function switchPanel(panel) {
@@ -432,6 +580,8 @@ export function initAdmin() {
   $("#webhook-add")?.addEventListener("click", openWebhookForm);
   $("#brand-save")?.addEventListener("click", savePortalSettings);
   $("#reset-data")?.addEventListener("click", confirmResetData);
+  $("#backup-create")?.addEventListener("click", createBackup);
+  $("#demo-mode-toggle")?.addEventListener("click", toggleDemoMode);
 
   $("#audit-search")?.addEventListener("input", debounce((event) => {
     auditFilters.search = event.target.value.trim();
